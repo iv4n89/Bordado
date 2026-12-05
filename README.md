@@ -1,0 +1,34 @@
+# Puntadas
+
+App para **aprender bordado a mano libre**, sin conexión: los puntos explicados paso a paso con animaciones, y prácticas guiadas sobre dibujos sencillos.
+
+## Qué hace
+
+- **Antes de empezar**: material mínimo, montar el bastidor, cortar y separar hebras, empezar sin nudo (método del lazo, nudo de desperdicio), rematar, tensión y cómo deshacer.
+- **Puntos** (de fácil a difícil): hilván, atrás, tallo, partido, cadeneta, margarita, satén y nudo francés. Cada uno con una animación paso a paso: agujeros numerados, por dónde sale y entra la aguja, el hilo por delante y por detrás. También trucos y errores típicos.
+- **Prácticas guiadas**: la *Flor silvestre* (10 × 10 cm), en 6 pasos. En cada paso se resalta la parte a bordar, con el punto, el color DMC, las hebras, dónde empezar, la dirección (o el orden y la inclinación de las puntadas) y la animación del punto en ese color. El progreso se guarda.
+- **Pasar el dibujo a la tela**: PDF a tamaño real (6, 8 o 10 cm) con regla de comprobación y bastidor de referencia, o calco directo sobre la pantalla calibrándola con una tarjeta.
+
+Todo se guarda en el teléfono. La app no pide permiso de Internet.
+
+## Instalar en Android
+
+Descarga el APK de la última release: `https://github.com/iv4n89/Puntadas/releases/latest/download/puntadas.apk`
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev        # navegador
+npm test           # vitest
+npm run build:android   # web + cap sync
+```
+
+- React 19 + Vite + Tailwind 4 + react-router, Capacitor 7 para Android.
+- `src/stitches/`: modelo de animaciones (`frames()`: cada `up`/`down` es la aguja saliendo o entrando) y la biblioteca de puntos.
+- `src/practice/`: prácticas. Los dibujos se definen en un lienzo de 200 × 200 = 10 cm, así sirven tanto para la pantalla como para el PDF.
+- El workflow `.github/workflows/android.yml` compila el APK en cada push a `main`. Con los secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD` lo firma y lo publica como release.
+
+## Más adelante
+
+Analizar tus propios patrones (PDF o imagen) y proponer los pasos: qué punto, color, hebras y dirección para cada parte.

@@ -1,0 +1,89 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # para publicar la release con el APK firmado
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Compilar web y sincronizar con Android
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npx cap sync android
+
+      - name: Preparar keystore
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/puntadas.jks"
+            echo "path=$RUNNER_TEMP/puntadas.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Sin secret ANDROID_KEYSTORE_BASE64: se genera un APK debug (cada build lleva otra firma; para actualizar habrá que desinstalar)"
+          fi
+
+      - name: Construir APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -n "$ANDROID_KEYSTORE_PATH" ]; then
+            ./gradlew --no-daemon assembleRelease
+            APK=app/build/outputs/apk/release/app-release.apk
+          else
+            ./gradlew --no-daemon assembleDebug
+            APK=app/build/outputs/apk/debug/app-debug.apk
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$APK" "$GITHUB_WORKSPACE/out/puntadas-${VERSION_NAME}.apk"
+          ls -la "$GITHUB_WORKSPACE/out"
+          # Huella del certificado: debe ser siempre la misma entre versiones
+          keytool -printcert -jarfile "$APK" | grep -E "Owner|SHA256" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: puntadas-${{ env.VERSION_NAME }}
+          path: out/*.apk
+          if-no-files-found: error
+
+      # Cada APK firmado de main (o de un tag v*) se publica como release. El fichero
+      # puntadas.apk da un enlace fijo: /releases/latest/download/puntadas.apk
+      - name: Publicar release
+        if: steps.keystore.outputs.path != '' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.VERSION_NAME) }}
+        run: |
+          cp "$GITHUB_WORKSPACE"/out/puntadas-*.apk "$GITHUB_WORKSPACE/out/puntadas.apk"
+          gh release create "$TAG" "$GITHUB_WORKSPACE"/out/*.apk --target "$GITHUB_SHA" --title "Puntadas $TAG" --generate-notes --latest

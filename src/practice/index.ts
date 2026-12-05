@@ -22,8 +22,11 @@ export interface Thread {
  */
 export interface Part {
   id: string;
-  kind: 'line' | 'fill' | 'loop' | 'dot';
+  /** region: zona de un patrón propio (imagen), ver `Practice.raster` */
+  kind: 'line' | 'fill' | 'loop' | 'dot' | 'region';
   d: string;
+  /** id de la zona en `raster.labels` */
+  region?: number;
   /** puntadita que sujeta el bucle de la margarita */
   tie?: string;
 }
@@ -62,7 +65,28 @@ export interface Practice {
   hoop: string;
   parts: Part[];
   steps: Step[];
+  /**
+   * Patrón propio: imagen y zonas en píxeles. Las coordenadas de flechas, inicio, etc.
+   * van en píxeles de `labels` (w × h) en vez del lienzo de 200 × 200.
+   */
+  raster?: Raster;
+  /** cuánto hilo de cada color (DMC → texto), si se ha calculado */
+  amounts?: Record<string, string>;
 }
+
+export interface Raster {
+  w: number;
+  h: number;
+  /** imagen original (data URL) */
+  image: string;
+  /** id de zona por píxel (-1 = fondo) */
+  labels: Int32Array;
+  /** ancho real en mm */
+  widthMm: number;
+}
+
+/** Tamaño del lienzo de una práctica y su ancho real en mm. */
+export const canvasOf = (p: Practice) => (p.raster ? { w: p.raster.w, h: p.raster.h, mm: p.raster.widthMm } : { w: DESIGN_SIZE, h: DESIGN_SIZE, mm: DESIGN_MM });
 
 const T = {
   brown: { code: '433', name: 'Marrón medio', hex: '#7A451F' },

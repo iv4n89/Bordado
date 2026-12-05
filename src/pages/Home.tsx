@@ -88,7 +88,7 @@ export function HomePage() {
       <h1 className="font-display text-3xl">Aprende a bordar</h1>
       <p className="mt-2 text-muted">Bordado a mano libre, puntada a puntada: entiende cada punto, pruébalo y bórdalo en un dibujo pequeño guiado paso a paso.</p>
 
-      <ol className="mt-5 grid gap-2 sm:grid-cols-3">
+      <ol className="mt-5 grid gap-2 sm:grid-cols-2">
         <PathStep n={1} to="#antes" title="Antes de empezar" text="Material, bastidor, hebras, empezar y rematar." />
         <PathStep n={2} to="/puntos" title="Los puntos" text="Animaciones paso a paso, trucos y errores típicos." />
         <PathStep
@@ -105,6 +105,7 @@ export function HomePage() {
                   : 'Tu siguiente práctica guiada.'
           }
         />
+        <PathStep n={4} to="/mios" title="Tus patrones" text="Sube un PDF o una imagen y te propone cómo bordarlo, paso a paso." />
       </ol>
 
       <h2 id="antes" className="mt-8 scroll-mt-20 font-display text-xl">

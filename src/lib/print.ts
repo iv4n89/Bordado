@@ -1,4 +1,4 @@
-import { DESIGN_MM, DESIGN_SIZE, type Practice } from '../practice';
+import { DESIGN_MM, canvasOf, type Practice } from '../practice';
 import { stitch } from '../stitches/library';
 import { svgPathToOps } from './svgpath';
 
@@ -16,11 +16,15 @@ const latin1 = (s: string) =>
 export async function tracePdf(p: Practice, sizeMm = DESIGN_MM): Promise<Blob> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  const k = sizeMm / DESIGN_SIZE;
+  const cv = canvasOf(p);
+  const k = sizeMm / cv.w;
+  const hMm = cv.h * k;
+  if (sizeMm > 186 || hMm > 200)
+    throw new Error(`el dibujo mide ${fmt(sizeMm / 10)} × ${fmt(hMm / 10)} cm y no cabe en un A4 a tamaño real. Reduce el tamaño en Editar o imprime el original.`);
   const cx = 105;
   const cy = 112;
   const ox = cx - sizeMm / 2;
-  const oy = cy - sizeMm / 2;
+  const oy = cy - hMm / 2;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
@@ -30,22 +34,25 @@ export async function tracePdf(p: Practice, sizeMm = DESIGN_MM): Promise<Blob> {
   doc.setFontSize(9);
   doc.setTextColor(90);
   doc.text(
-    latin1(`Dibujo de ${fmt(sizeMm / 10)} × ${fmt(sizeMm / 10)} cm. Imprime al 100 % (tamaño real, sin «ajustar a la página») y comprueba la regla.`),
+    latin1(`Dibujo de ${fmt(sizeMm / 10)} × ${fmt(hMm / 10)} cm. Imprime al 100 % (tamaño real, sin «ajustar a la página») y comprueba la regla.`),
     14,
     25,
     { maxWidth: 182 },
   );
 
   // bastidor de referencia
-  const hoop = sizeMm <= 100 ? 150 : 200;
-  doc.setDrawColor(200);
-  doc.setLineWidth(0.3);
-  doc.setLineDashPattern([2, 2], 0);
-  doc.circle(cx, cy, hoop / 2);
-  doc.setLineDashPattern([], 0);
-  doc.setFontSize(7);
-  doc.setTextColor(170);
-  doc.text(latin1(`bastidor de ${hoop / 10} cm`), cx, cy - hoop / 2 - 1.5, { align: 'center' });
+  // el bastidor solo se dibuja si cabe en la hoja
+  const hoop = [150, 200].find((d) => Math.max(sizeMm, hMm) + 40 <= d) ?? 0;
+  if (hoop) {
+    doc.setDrawColor(200);
+    doc.setLineWidth(0.3);
+    doc.setLineDashPattern([2, 2], 0);
+    doc.circle(cx, cy, hoop / 2);
+    doc.setLineDashPattern([], 0);
+    doc.setFontSize(7);
+    doc.setTextColor(170);
+    doc.text(latin1(`bastidor de ${hoop / 10} cm`), cx, cy - hoop / 2 - 1.5, { align: 'center' });
+  }
 
   // el dibujo
   doc.setDrawColor(25);
@@ -53,7 +60,8 @@ export async function tracePdf(p: Practice, sizeMm = DESIGN_MM): Promise<Blob> {
   doc.setLineWidth(0.25);
   doc.setLineCap(1);
   doc.setLineJoin(1);
-  for (const part of p.parts) {
+  if (p.raster) doc.addImage(p.raster.image, 'JPEG', ox, oy, sizeMm, hMm, undefined, 'FAST');
+  for (const part of p.raster ? [] : p.parts) {
     if (part.kind === 'dot') {
       const [x, y] = part.d.split(' ').map(Number);
       doc.circle(ox + x * k, oy + y * k, 0.45, 'F');
@@ -68,7 +76,7 @@ export async function tracePdf(p: Practice, sizeMm = DESIGN_MM): Promise<Blob> {
   }
 
   // regla de 5 cm
-  const ry = cy + hoop / 2 + 9;
+  const ry = cy + Math.max(hoop, hMm) / 2 + 9;
   doc.setDrawColor(40);
   doc.setLineWidth(0.3);
   doc.line(14, ry, 64, ry);
@@ -86,6 +94,10 @@ export async function tracePdf(p: Practice, sizeMm = DESIGN_MM): Promise<Blob> {
   y += 5;
   doc.setFont('helvetica', 'normal');
   p.steps.forEach((s, i) => {
+    if (y > 282) {
+      doc.addPage();
+      y = 20;
+    }
     doc.setFillColor(s.thread.hex);
     doc.setDrawColor(150);
     doc.setLineWidth(0.15);
@@ -93,7 +105,7 @@ export async function tracePdf(p: Practice, sizeMm = DESIGN_MM): Promise<Blob> {
     doc.setTextColor(30);
     doc.setFontSize(8.5);
     const name = stitch(s.stitch)?.name ?? s.stitch;
-    doc.text(latin1(`${i + 1}. ${s.title}: ${name}, DMC ${s.thread.code} (${s.thread.name}), ${s.strands} hebras`), 20, y);
+    doc.text(latin1(`${i + 1}. ${s.title === name ? name : `${s.title}: ${name}`}, DMC ${s.thread.code} (${s.thread.name}), ${s.strands} hebra${s.strands === 1 ? '' : 's'}`), 20, y);
     y += 5.5;
   });
 

@@ -4,7 +4,8 @@ import { Design } from '../components/Design';
 import { shareBlob } from '../data/files';
 import { CALIBRATION_KEY, CARD_MM, useStored } from '../data/store';
 import { tracePdf } from '../lib/print';
-import { practice as findPractice } from '../practice';
+import { usePractice } from '../data/usePractice';
+import { canvasOf } from '../practice';
 
 // px CSS por mm «teórico» (96 ppp); cada pantalla real es distinta, por eso se calibra
 const DEFAULT_PX_PER_MM = 96 / 25.4;
@@ -12,7 +13,7 @@ const SIZES = [60, 80, 100];
 
 export function TracePage() {
   const { id = '' } = useParams();
-  const p = findPractice(id);
+  const p = usePractice(id);
   const [pxPerMm, setPxPerMm] = useStored<number | null>(CALIBRATION_KEY, null);
   const [calibrating, setCalibrating] = useState(false);
   const [size, setSize] = useState(100);
@@ -20,7 +21,12 @@ export function TracePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  if (p === undefined) return <p className="text-muted">Cargando…</p>;
   if (!p) return <p className="text-muted">Esa práctica no existe.</p>;
+  const cv = canvasOf(p);
+  // los patrones propios tienen su tamaño (se cambia en Editar)
+  const sizeMm = p.raster ? cv.mm : size;
+  const heightMm = (sizeMm * cv.h) / cv.w;
 
   const scale = pxPerMm ?? DEFAULT_PX_PER_MM;
   // lo que cabe en el ancho de la pantalla, dejando 16 px de margen a cada lado
@@ -30,7 +36,7 @@ export function TracePage() {
     setBusy(true);
     setError(null);
     try {
-      await shareBlob(`${p.id}-calco-${size / 10}cm.pdf`, await tracePdf(p, size));
+      await shareBlob(`${p.id}-calco-${Math.round(sizeMm / 10)}cm.pdf`, await tracePdf(p, sizeMm));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -50,14 +56,22 @@ export function TracePage() {
 
       <section className="card mt-4 p-3">
         <h2 className="font-medium">Tamaño</h2>
-        <div className="mt-2 flex gap-2">
-          {SIZES.map((s) => (
-            <button key={s} onClick={() => setSize(s)} className={`btn flex-1 border ${size === s ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-card'}`}>
-              {s / 10} cm
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-muted">10 cm es el tamaño pensado para un bastidor de 15 cm. Más pequeño cuesta más: los pétalos y nudos quedan muy juntos.</p>
+        {p.raster ? (
+          <p className="mt-1 text-sm text-muted">
+            {fmtCm(sizeMm)} × {fmtCm(heightMm)} cm. Para cambiarlo, ve a <Link to={`/mios/${p.id}/editar`} className="text-accent underline">Editar</Link>.
+          </p>
+        ) : (
+          <>
+            <div className="mt-2 flex gap-2">
+              {SIZES.map((s) => (
+                <button key={s} onClick={() => setSize(s)} className={`btn flex-1 border ${size === s ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-card'}`}>
+                  {s / 10} cm
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted">10 cm es el tamaño pensado para un bastidor de 15 cm. Más pequeño cuesta más: los pétalos y nudos quedan muy juntos.</p>
+          </>
+        )}
       </section>
 
       <section className="mt-4 space-y-3">
@@ -77,16 +91,16 @@ export function TracePage() {
             Sin impresora: sube el brillo al máximo, apoya la tela (clara y fina, como algodón o lino blanco) sobre la pantalla y calca. Primero calibra la pantalla
             para que el tamaño sea el real.
           </p>
-          {pxPerMm && size > fitMm && (
+          {pxPerMm && sizeMm > fitMm && (
             <p className="mt-1 text-warn">
-              A {size / 10} cm no cabe en esta pantalla (caben unos {Math.floor(fitMm / 10)} cm). Elige un tamaño menor o usa una tablet.
+              A {fmtCm(sizeMm)} cm no cabe en esta pantalla (caben unos {Math.floor(fitMm / 10)} cm). {p.raster ? 'Usa una tablet o imprímelo.' : 'Elige un tamaño menor o usa una tablet.'}
             </p>
           )}
           <div className="mt-2 flex flex-wrap gap-2">
             <button className="btn-outline" onClick={() => setCalibrating(!calibrating)}>
               📏 {pxPerMm ? 'Recalibrar' : 'Calibrar con una tarjeta'}
             </button>
-            <button className="btn-primary" onClick={() => setOnScreen(true)} disabled={!pxPerMm || size > fitMm}>
+            <button className="btn-primary" onClick={() => setOnScreen(true)} disabled={!pxPerMm || sizeMm > fitMm}>
               Mostrar a tamaño real
             </button>
           </div>
@@ -103,7 +117,7 @@ export function TracePage() {
 
       {onScreen && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white" onClick={() => setOnScreen(false)}>
-          <div style={{ width: size * scale, height: size * scale }}>
+          <div style={{ width: sizeMm * scale, height: heightMm * scale }}>
             <Design practice={p} mode="trace" className="h-full w-full" />
           </div>
           <p className="absolute bottom-4 text-xs text-neutral-400">Toca la pantalla para salir</p>
@@ -153,3 +167,5 @@ function Calibrate({ value, onSave }: { value: number; onSave: (pxPerMm: number)
     </div>
   );
 }
+
+const fmtCm = (mm: number) => String(Math.round(mm) / 10).replace('.', ',');

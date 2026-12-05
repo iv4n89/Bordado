@@ -1,5 +1,6 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router';
 import { HomePage } from './pages/Home';
+import { MineEditPage, MineListPage } from './pages/Mine';
 import { PracticeListPage, PracticePage } from './pages/Practice';
 import { StitchListPage, StitchPage } from './pages/Stitches';
 import { TracePage } from './pages/Trace';
@@ -8,6 +9,7 @@ const NAV = [
   { to: '/', label: 'Empezar', icon: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' },
   { to: '/puntos', label: 'Puntos', icon: 'M4 12c3-6 6 6 9 0s5-4 7-2M4 18h16' },
   { to: '/practicas', label: 'Prácticas', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v4l3 2' },
+  { to: '/mios', label: 'Mis patrones', icon: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01' },
 ];
 
 function Icon({ d }: { d: string }) {
@@ -50,12 +52,14 @@ export default function App() {
           <Route path="/practicas" element={<PracticeListPage />} />
           <Route path="/practicas/:id" element={<PracticePage />} />
           <Route path="/practicas/:id/calcar" element={<TracePage />} />
+          <Route path="/mios" element={<MineListPage />} />
+          <Route path="/mios/:id/editar" element={<MineEditPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
 
       {/* Barra inferior en móvil */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-line bg-paper/95 backdrop-blur sm:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-paper/95 backdrop-blur sm:hidden">
         {NAV.map((n) => (
           <NavLink
             key={n.to}

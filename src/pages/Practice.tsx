@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Design } from '../components/Design';
 import { StitchAnimation } from '../components/StitchAnimation';
+import { isMine } from '../data/mine';
 import { PROGRESS_KEY, useStored, type Progress } from '../data/store';
-import { PRACTICES, practice as findPractice, threadsOf, type Practice } from '../practice';
+import { usePractice } from '../data/usePractice';
+import { PRACTICES, threadsOf, type Practice } from '../practice';
 import { stitch } from '../stitches/library';
 
 function Swatch({ hex, size = 'h-5 w-5' }: { hex: string; size?: string }) {
@@ -52,7 +54,8 @@ export function PracticeListPage() {
 
 export function PracticePage() {
   const { id = '' } = useParams();
-  const p = findPractice(id);
+  const p = usePractice(id);
+  if (p === undefined) return <p className="text-muted">Cargando…</p>;
   if (!p) return <p className="text-muted">Esa práctica no existe. <Link to="/practicas" className="text-accent underline">Ver todas</Link></p>;
   return <PracticeView key={p.id} p={p} />;
 }
@@ -76,6 +79,7 @@ function PracticeView({ p }: { p: Practice }) {
   const step = p.steps[i];
   const st = stitch(step.stitch);
   const finished = done.length === p.steps.length;
+  const mine = isMine(p.id);
 
   const setDone = (n: number, on: boolean) =>
     setProgress((prev) => {
@@ -99,9 +103,16 @@ function PracticeView({ p }: { p: Practice }) {
 
   return (
     <article>
-      <Link to="/practicas" className="text-sm text-muted hover:text-ink">
-        ‹ Prácticas
-      </Link>
+      <div className="flex items-center justify-between gap-2">
+        <Link to={mine ? '/mios' : '/practicas'} className="text-sm text-muted hover:text-ink">
+          ‹ {mine ? 'Mis patrones' : 'Prácticas'}
+        </Link>
+        {mine && (
+          <Link to={`/mios/${p.id}/editar`} className="btn-outline py-1 text-xs">
+            ✎ Editar pasos
+          </Link>
+        )}
+      </div>
       <h1 className="mt-1 font-display text-2xl">{p.name}</h1>
       <p className="mt-1 text-sm text-muted">{p.learn}</p>
 
@@ -117,15 +128,16 @@ function PracticeView({ p }: { p: Practice }) {
                   <span>
                     <strong>DMC {thread.code}</strong> <span className="text-muted">{thread.name}</span>
                     <span className="block text-xs text-muted">{steps.join(', ')}</span>
+                    {p.amounts?.[thread.code] && <span className="block text-xs text-accent">🧵 {p.amounts[thread.code]}</span>}
                   </span>
                 </li>
               ))}
             </ul>
             <ul className="mt-3 space-y-1 text-muted">
               <li>⭕ {p.hoop}</li>
-              <li>🧵 Una madeja de cada color sobra: gastarás menos de 1 m de cada uno</li>
+              {!p.amounts && <li>🧵 Una madeja de cada color sobra: gastarás menos de 1 m de cada uno</li>}
               <li>🪡 Aguja de bordar (nº 7 u 8)</li>
-              <li>⏱ {p.time}</li>
+              {p.time && <li>⏱ {p.time}</li>}
             </ul>
             <Link to={`/practicas/${p.id}/calcar`} className="btn-outline mt-3 w-full">
               ✏️ Pasar el dibujo a la tela
@@ -210,7 +222,7 @@ function PracticeView({ p }: { p: Practice }) {
       {st && (
         <section className="card mt-4 p-3">
           <button className="flex w-full items-center justify-between text-left font-medium" onClick={() => setShowHow(!showHow)} aria-expanded={showHow}>
-            <span>¿Cómo era el {st.name.toLowerCase()}?</span>
+            <span>Recordar cómo se hace: {st.name.toLowerCase()}</span>
             <span className="text-muted">{showHow ? '▲' : '▼'}</span>
           </button>
           {showHow && (

@@ -23,7 +23,7 @@ const satin = (x: number): [P, P] => [
   [x + 10, r1(edge(x + 10, 1))],
 ];
 
-export const STITCHES: Stitch[] = [
+const BASE: Stitch[] = [
   {
     id: 'hilvan',
     name: 'Punto de hilván',
@@ -251,5 +251,255 @@ export const STITCHES: Stitch[] = [
     ],
   },
 ];
+
+// --- Puntos nuevos ---
+
+/** Bucle flojo entre a y b, abombado hacia `dx`, `dy` (antes de tirar). */
+const sag = (a: P, b: P, dx: number, dy: number) => `M${a[0]} ${a[1]}C${a[0] + dx} ${a[1] + dy} ${b[0] + dx} ${b[1] + dy} ${b[0]} ${b[1]}`;
+/** V tensada: de a a la punta c y de ahí a b. */
+const vee = (a: P, c: P, b: P) => `M${a[0]} ${a[1]}L${c[0]} ${c[1]}L${b[0]} ${b[1]}`;
+
+/** Hoja de la espina de pez: punta a la izquierda (40, 60), base a la derecha (200, 60). */
+const fish = { cx: 120, cy: 60, rx: 80, ry: 28 };
+const fishEdge = (x: number, sign: 1 | -1) => {
+  const t = (x - fish.cx) / fish.rx;
+  return r1(fish.cy + sign * fish.ry * Math.sqrt(Math.max(0, 1 - t * t)));
+};
+
+/** Espiral de hilo enrollada en la aguja, de x0 hacia la izquierda, `n` vueltas. */
+const coil = (x0: number, n: number) => {
+  let d = `M${x0} 60`;
+  for (let i = 0; i < n; i++) {
+    const x = x0 - i * 4;
+    d += `C${x + 1} 49 ${x - 3} 49 ${x - 3} 60C${x - 3} 71 ${x - 1} 71 ${x - 4} 62`;
+  }
+  return `${d}C${x0 - n * 4 - 4} 70 ${x0 - n * 4 - 2} 86 ${x0 - n * 4 - 6} 100`;
+};
+
+const MORE: Stitch[] = [
+  {
+    id: 'lanzado',
+    name: 'Punto lanzado',
+    aka: ['puntada recta', 'straight stitch'],
+    level: 1,
+    use: 'Puntadas sueltas: hierba, rayos de sol, pestañas, estrellas. La puntada más simple que existe.',
+    strands: '1 a 3 hebras, según lo grueso que quieras el trazo',
+    frames: frames()
+      .up([120, 92], (n) => `Saca la aguja por ${n}.`)
+      .down([120, 28], (n) => `Entra por ${n}: una sola puntada recta, del largo que quieras. Eso es el punto lanzado.`)
+      .up([126, 92], (n) => `Por detrás, vuelve abajo y sal por ${n}, al lado de la primera.`)
+      .down([158, 38], (n) => `Entra por ${n}, inclinada hacia la derecha.`)
+      .up([114, 92], 'Sal otra vez abajo, al otro lado…')
+      .down([82, 38], '…y entra inclinada hacia la izquierda.')
+      .batch(
+        [
+          [[132, 94], [180, 66]],
+          [[108, 94], [60, 66]],
+        ],
+        'Añade más puntadas en abanico, cada una con su largo y su ángulo.',
+      )
+      .done('Resultado: un manojo de hierba. Con puntadas cruzadas por el centro haces estrellas.')
+      .build(),
+    tips: [
+      'Puntadas de menos de 1 cm: las largas se aflojan y se enganchan.',
+      'Varía el largo y el ángulo para que la hierba parezca natural.',
+      'Muy útil para detalles: unas pocas puntadas lanzadas dan vida a un dibujo.',
+    ],
+    mistakes: ['Tirar demasiado: la tela se frunce entre puntadas.', 'Puntadas largas y sueltas por detrás: remata cada grupo.'],
+  },
+  {
+    id: 'mosca',
+    name: 'Punto de mosca',
+    aka: ['fly stitch', 'punto en Y'],
+    level: 2,
+    use: 'Una «V» sujeta con una puntadita: ramitas, hojas en espiga, picos de pájaro. Apilando varias sale una rama.',
+    strands: '2 o 3 hebras',
+    frames: frames()
+      .draw('guide', 'M120 14L120 112')
+      .up([92, 18], (n) => `Saca la aguja por ${n}, arriba a la izquierda.`)
+      .down([148, 18], (n) => `Entra por ${n}, a la misma altura, sin tirar del todo: queda un bucle colgando.`, {
+        shape: 'loop',
+        front: sag([92, 18], [148, 18], 6, 40),
+      })
+      .up([120, 42], (n) => `Saca la aguja por ${n}, en el centro y más abajo, por dentro del bucle.`)
+      .pop()
+      .draw('loop', vee([92, 18], [120, 42], [148, 18]))
+      .say('Tira suave: el bucle se convierte en una V.')
+      .down([120, 54], (n) => `Entra por ${n}, justo debajo: la puntadita sujeta la V. Ya tienes una Y.`)
+      .up([94, 52], (n) => `Para hacer una rama, sal por ${n}, un poco más abajo y más cerrado…`)
+      .down([146, 52], (n) => `…entra por ${n} dejando otro bucle…`, { shape: 'loop', front: sag([94, 52], [146, 52], 6, 36) })
+      .up([120, 76], (n) => `…y sal por ${n}, dentro del bucle.`)
+      .pop()
+      .draw('loop', vee([94, 52], [120, 76], [146, 52]))
+      .down([120, 88], (n) => `Sujeta con una puntadita en ${n}.`)
+      .done('Resultado: dos «Y» seguidas, como una ramita. Con más, una espiga o una hoja.')
+      .build(),
+    tips: [
+      'La puntadita de sujeción decide la forma: corta para una V, larga para una Y con «tallo».',
+      'Para una hoja, empieza arriba con una puntada recta en la punta y apila moscas cada vez más abiertas.',
+    ],
+    mistakes: ['Sacar la aguja fuera del bucle en 3: la V no queda sujeta.', 'Apretar el bucle: la V se cierra y queda como una línea.'],
+  },
+  {
+    id: 'pluma',
+    name: 'Punto de pluma',
+    aka: ['feather stitch', 'punto de espiga abierto'],
+    level: 2,
+    use: 'Una línea en zigzag de bucles abiertos: ramas, algas, bordes decorativos y uniones de tela.',
+    strands: '2 o 3 hebras',
+    frames: frames()
+      .draw('guide', 'M22 46L218 46M22 60L218 60')
+      .up([40, 32], (n) => `Saca la aguja por ${n}.`)
+      .down([40, 60], (n) => `Entra por ${n}, a la misma altura que 1, sin tirar: deja un bucle.`, { shape: 'loop', front: sag([40, 32], [40, 60], 34, 0) })
+      .up([62, 46], (n) => `Saca la aguja por ${n}, más adelante y entre las dos, por dentro del bucle.`)
+      .pop()
+      .draw('loop', vee([40, 32], [62, 46], [40, 60]))
+      .say('Tira suave: primera V, abierta hacia atrás.')
+      .down([62, 74], (n) => `Ahora hacia el otro lado: entra por ${n}, debajo de donde saliste, dejando otro bucle.`, {
+        shape: 'loop',
+        front: sag([62, 46], [62, 74], 34, 0),
+      })
+      .up([84, 60], (n) => `Sal por ${n}, más adelante y en medio, por dentro del bucle.`)
+      .pop()
+      .draw('loop', vee([62, 46], [84, 60], [62, 74]))
+      .say('Segunda V: cada una cuelga de la anterior, alternando arriba y abajo.')
+      .down([84, 32], 'Otra vez hacia arriba: entra al otro lado, dejando bucle…', { shape: 'loop', front: sag([84, 60], [84, 32], 34, 0) })
+      .up([106, 46], '…y sal más adelante, dentro del bucle.')
+      .pop()
+      .draw('loop', vee([84, 60], [106, 46], [84, 32]))
+      .down([106, 74], 'Y hacia abajo…', { shape: 'loop', front: sag([106, 46], [106, 74], 34, 0) })
+      .up([128, 60], '…saliendo dentro del bucle.')
+      .pop()
+      .draw('loop', vee([106, 46], [128, 60], [106, 74]))
+      .down([140, 60], 'Para acabar, una puntadita al otro lado del último bucle lo sujeta.')
+      .done('Resultado: una rama en zigzag. Las tres líneas guía (arriba, centro, abajo) mantienen el ancho igual.')
+      .build(),
+    tips: [
+      'Dibuja tres líneas paralelas como guía: los bucles salen en las de fuera y las puntas en la del centro.',
+      'Mantén siempre la misma distancia entre puntadas: el ritmo es lo que lo hace bonito.',
+      'Dos V seguidas hacia el mismo lado antes de cambiar dan una rama más tupida.',
+    ],
+    mistakes: ['Olvidar pasar el hilo bajo la punta de la aguja: el bucle no se forma.', 'No sujetar el último bucle: se deshace la línea.'],
+  },
+  {
+    id: 'espina',
+    name: 'Espina de pez',
+    aka: ['fishbone stitch', 'punto de hoja'],
+    level: 3,
+    use: 'Rellenar hojas con un nervio central marcado. Más fácil de dejar bonito que el satén.',
+    strands: '1 o 2 hebras',
+    frames: frames()
+      .draw('guide', `M${fish.cx - fish.rx} ${fish.cy}A${fish.rx} ${fish.ry} 0 1 0 ${fish.cx + fish.rx} ${fish.cy}A${fish.rx} ${fish.ry} 0 1 0 ${fish.cx - fish.rx} ${fish.cy}`)
+      .draw('guide', `M${fish.cx - fish.rx} ${fish.cy}L${fish.cx + fish.rx} ${fish.cy}`)
+      .up([40, 60], (n) => `Saca la aguja por ${n}, en la punta de la hoja.`)
+      .down([60, 60], (n) => `Entra por ${n}, sobre el nervio central: una puntada recta corta.`)
+      .up([48, fishEdge(48, -1)], (n) => `Sal por ${n}, en el borde de arriba, al lado de la punta.`)
+      .down([74, 64], (n) => `Entra por ${n}: cruza el nervio y entra justo pasado, un poquito por debajo.`)
+      .up([48, fishEdge(48, 1)], (n) => `Sal por ${n}, en el borde de abajo, frente a la de arriba.`)
+      .down([74, 56], (n) => `Entra por ${n}, justo por encima del nervio: las dos puntadas se cruzan en el centro.`)
+      .batch(
+        [56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184].flatMap((x): [P, P][] => [
+          [
+            [x, fishEdge(x, -1)],
+            [Math.min(x + 14, 196), 63],
+          ],
+          [
+            [x, fishEdge(x, 1)],
+            [Math.min(x + 14, 196), 57],
+          ],
+        ]),
+        'Sigue alternando, una arriba y una abajo, cada una pegada a la anterior. El cruce forma el nervio.',
+      )
+      .done('Resultado: una hoja rellena con un nervio central trenzado.')
+      .build(),
+    tips: [
+      'Empieza siempre por la punta y avanza hacia el tallo.',
+      'Marca el nervio central con el rotulador: todas las puntadas lo cruzan un poquito.',
+      'Puntadas inclinadas, todas con el mismo ángulo, y pegadas entre sí.',
+    ],
+    mistakes: ['Cruzar demasiado el centro: el nervio queda ancho y abultado.', 'Separar las puntadas: se ve la tela entre ellas.'],
+  },
+  {
+    id: 'largas-cortas',
+    name: 'Puntadas largas y cortas',
+    aka: ['matizado', 'long and short', 'pintura con aguja'],
+    level: 3,
+    use: 'Rellenar formas grandes y hacer degradados de color: pétalos realistas, frutas, plumas.',
+    strands: '1 hebra (2 si quieres que cubra más rápido)',
+    frames: frames()
+      .draw('guide', 'M50 104L50 22L190 22L190 104')
+      .up([56, 22], (n) => `Primera fila, desde el borde: sal por ${n}, en el contorno.`)
+      .down([56, 60], (n) => `Entra por ${n}: una puntada larga (unos 8 mm).`)
+      .up([64, 22], (n) => `Sal por ${n}, pegada a la anterior, en el contorno.`)
+      .down([64, 44], (n) => `Entra por ${n}: ahora una corta (unos 5 mm).`)
+      .batch(
+        [72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184].map((x, i): [P, P] => [
+          [x, 22],
+          [x, i % 2 ? 44 : 60],
+        ]),
+        'Sigue alternando larga y corta hasta el final. El borde de abajo queda en dientes de sierra.',
+      )
+      .batch(
+        [56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184].map((x, i): [P, P] => [
+          [x, 96],
+          [x, i % 2 ? 38 : 52],
+        ]),
+        'Segunda fila con el tono siguiente: todas largas. Sale abajo y entra partiendo una puntada de la fila anterior, para que los tonos se mezclen.',
+        { tone: 'light' },
+      )
+      .done('Resultado: un degradado suave, sin línea entre los dos tonos.')
+      .build(),
+    tips: [
+      'La primera fila marca el borde: hazla en largas y cortas alternas. Las demás, todas largas.',
+      'Entra partiendo las puntadas de la fila anterior (como el punto partido): así no se ve el cambio de tono.',
+      'Dibuja unas líneas de dirección: en un pétalo, todas las puntadas apuntan hacia el centro de la flor.',
+    ],
+    mistakes: [
+      'Hacer la segunda fila con largas y cortas otra vez: aparecen escalones.',
+      'Tonos demasiado distintos entre filas: usa colores vecinos de la carta.',
+    ],
+  },
+  {
+    id: 'bullion',
+    name: 'Nudo de bullion',
+    aka: ['punto de rosa', 'bullion knot', 'punto de gusanillo'],
+    level: 3,
+    use: 'Un rollito de hilo: rosas (varios curvados alrededor de un centro), orugas, pétalos con relieve.',
+    strands: '2 o 3 hebras, con una aguja fina y de ojo pequeño',
+    frames: frames()
+      .up([90, 60], (n) => `Saca la aguja por ${n}.`)
+      .down([140, 60], (n) => `Entra por ${n}: la distancia 1–2 será el largo del nudo (unos 6–8 mm).`)
+      .up([90, 60], (n) => `Saca solo la punta otra vez por ${n}. No saques la aguja: déjala clavada en la tela.`)
+      .draw('needle', 'M146 60L56 60')
+      .say('La aguja queda atravesada, asomando la punta por el lado de 1.')
+      .draw('wrap', coil(88, 7))
+      .say('Enrolla el hilo alrededor de la punta, vuelta a vuelta y sin apretar, hasta cubrir el largo de 1 a 2 (6–8 vueltas).')
+      .clear('needle')
+      .clear('wrap')
+      .say('Sujeta las vueltas con el pulgar y tira de la aguja despacio, a través del rollito.')
+      .down([140, 60], 'Tumba el rollito hacia 2 y entra por 2 para fijarlo. Tira hasta que quede liso.', {
+        shape: 'knot',
+        // vueltas apretadas, una junto a otra
+        front: [93, 99, 105, 111, 117, 123, 129, 135].map((x) => `M${x - 3.5} 60a3.5 6.5 0 1 0 7 0a3.5 6.5 0 1 0 -7 0`).join(''),
+      })
+      .done('Un nudo de bullion. Tres o cuatro curvados en círculo alrededor de unos nudos franceses forman una rosa.')
+      .build(),
+    tips: [
+      'Usa una aguja fina con el ojo apenas más ancho que la aguja (las de milliner son ideales): pasa por las vueltas sin deshacerlas.',
+      'Las vueltas deben cubrir justo la distancia de 1 a 2; si hay más, el nudo se curva (lo que quieres para una rosa).',
+      'Tira despacio y sujetando con el pulgar: el rollito se forma solo.',
+    ],
+    mistakes: [
+      'Aguja de ojo gordo: se atasca en las vueltas.',
+      'Vueltas apretadas sobre la aguja: no se puede sacar.',
+      'Tirar rápido: las vueltas se enredan en un nudo informe.',
+    ],
+  },
+];
+
+/** Todos los puntos, ordenados de más fácil a más difícil. */
+const ORDER = ['hilvan', 'lanzado', 'atras', 'tallo', 'partido', 'cadeneta', 'margarita', 'mosca', 'pluma', 'saten', 'espina', 'largas-cortas', 'nudo', 'bullion'];
+const ALL = new Map([...BASE, ...MORE].map((s) => [s.id, s]));
+export const STITCHES: Stitch[] = ORDER.map((id) => ALL.get(id)!);
 
 export const stitch = (id: string) => STITCHES.find((s) => s.id === id);

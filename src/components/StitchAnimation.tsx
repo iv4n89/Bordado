@@ -96,8 +96,16 @@ function Fabric({ frame, color, still = false }: { frame: Frame; color: string; 
   );
 }
 
-function ShapeView({ s, color, fresh }: { s: Shape; color: string; fresh: boolean }) {
+/** Mezcla un color #rrggbb con blanco (k = 0…1). */
+function lighten(hex: string, k: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * k);
+  return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+}
+
+function ShapeView({ s, color: base, fresh }: { s: Shape; color: string; fresh: boolean }) {
   const draw = fresh ? 'stitch-draw' : undefined;
+  const color = s.tone === 'light' ? lighten(base, 0.5) : base;
   switch (s.kind) {
     case 'guide':
       return <path d={s.d} fill="none" stroke="#6f9fc4" strokeWidth="0.9" strokeDasharray="3 2" opacity="0.8" />;

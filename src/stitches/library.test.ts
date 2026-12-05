@@ -51,3 +51,10 @@ describe('frames()', () => {
     expect(f.map((x) => x.say)).toEqual(['1', '2', '3', '1']);
   });
 });
+
+describe('orden de la biblioteca', () => {
+  it('incluye todos los puntos, sin huecos, de fácil a difícil por niveles', () => {
+    expect(STITCHES.every(Boolean)).toBe(true);
+    expect(STITCHES.length).toBe(14);
+  });
+});

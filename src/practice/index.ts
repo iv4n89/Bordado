@@ -347,7 +347,7 @@ const wreath: Practice = {
         'Dos vueltas de hilo en cada nudo. Remata por detrás después de cada grupo.',
         'Tres nudos juntos forman un triángulo: uno hacia fuera y dos pegados al aro.',
       ],
-      tip: 'Si quieres bayas más gordas, da tres vueltas en vez de dos, pero no más hebras.',
+      tip: 'Si quieres bayas más gordas, usa 4 hebras en vez de 3, pero sigue con dos vueltas.',
     },
   ],
 };

@@ -19,6 +19,8 @@ export interface Shape {
   kind: ShapeKind;
   /** trazado SVG */
   d: string;
+  /** otro tono del mismo color (degradados: puntadas largas y cortas) */
+  tone?: 'light';
 }
 
 export interface Hole {
@@ -81,8 +83,8 @@ export function frames() {
     out.push({ say, shapes: [...shapes], fresh: fresh.filter((id) => ids.has(id)), holes: [...holes], needle });
     fresh = [];
   };
-  const add = (kind: ShapeKind, d: string) => {
-    shapes.push({ id: nextId, kind, d });
+  const add = (kind: ShapeKind, d: string, tone?: 'light') => {
+    shapes.push(tone ? { id: nextId, kind, d, tone } : { id: nextId, kind, d });
     fresh.push(nextId++);
   };
 
@@ -123,10 +125,10 @@ export function frames() {
      * Varias puntadas seguidas de golpe (rellenos): cada par es [sale, entra].
      * No numera los agujeros, para no llenar el dibujo de números.
      */
-    batch(pairs: [P, P][], say: string) {
+    batch(pairs: [P, P][], say: string, opts: { tone?: 'light' } = {}) {
       for (const [a, b] of pairs) {
         if (last && !last.up) add('back', line(last.p, a));
-        add('front', line(a, b));
+        add('front', line(a, b), opts.tone);
         last = { p: b, up: false };
       }
       push(say, last ?? undefined);

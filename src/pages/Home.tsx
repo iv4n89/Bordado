@@ -78,8 +78,10 @@ const BEFORE: Topic[] = [
 
 export function HomePage() {
   const [progress] = useStored<Progress>(PROGRESS_KEY, {});
-  const flower = PRACTICES[0];
-  const done = progress[flower.id]?.length ?? 0;
+  // la primera práctica sin terminar (o la última, si están todas)
+  const next = PRACTICES.find((p) => (progress[p.id]?.length ?? 0) < p.steps.length) ?? PRACTICES[PRACTICES.length - 1];
+  const done = progress[next.id]?.length ?? 0;
+  const allDone = PRACTICES.every((p) => (progress[p.id]?.length ?? 0) === p.steps.length);
 
   return (
     <div>
@@ -91,9 +93,17 @@ export function HomePage() {
         <PathStep n={2} to="/puntos" title="Los puntos" text="Animaciones paso a paso, trucos y errores típicos." />
         <PathStep
           n={3}
-          to={`/practicas/${flower.id}`}
-          title={flower.name}
-          text={done ? `Vas por el paso ${Math.min(done + 1, flower.steps.length)} de ${flower.steps.length}.` : 'Tu primera práctica guiada.'}
+          to={allDone ? '/practicas' : `/practicas/${next.id}`}
+          title={allDone ? 'Prácticas' : next.name}
+          text={
+            allDone
+              ? '¡Todas terminadas! Repite la que quieras.'
+              : done
+                ? `Vas por el paso ${done + 1} de ${next.steps.length}.`
+                : next === PRACTICES[0]
+                  ? 'Tu primera práctica guiada.'
+                  : 'Tu siguiente práctica guiada.'
+          }
         />
       </ol>
 

@@ -76,16 +76,19 @@ const T = {
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const pt = (x: number, y: number) => `${r1(x)} ${r1(y)}`;
 
-/** Pétalo de margarita: bucle desde cerca del centro hasta la punta, orientado según `deg`. */
-function petal(cx: number, cy: number, deg: number, from = 8, to = 26): Part & { tipAt: [number, number] } {
+/**
+ * Pétalo u hoja de margarita: bucle desde `from` hasta `to` (distancias desde cx, cy),
+ * orientado según `deg` (0 = derecha, 90 = abajo); `w` es el ancho a cada lado.
+ */
+function petal(cx: number, cy: number, deg: number, from = 8, to = 26, w = 8, id = `petalo-${deg}`): Part & { tipAt: [number, number] } {
   const a = (deg * Math.PI) / 180;
   const u = [Math.cos(a), Math.sin(a)];
   const v = [-u[1], u[0]];
   const at = (along: number, side: number) => pt(cx + u[0] * along + v[0] * side, cy + u[1] * along + v[1] * side);
   return {
-    id: `petalo-${deg}`,
+    id,
     kind: 'loop',
-    d: `M${at(from, 0)}C${at(from + 4, 8)} ${at(to, 4)} ${at(to, 0)}C${at(to, -4)} ${at(from + 4, -8)} ${at(from, 0)}Z`,
+    d: `M${at(from, 0)}C${at(from + w / 2, w)} ${at(to, w / 2)} ${at(to, 0)}C${at(to, -w / 2)} ${at(from + w / 2, -w)} ${at(from, 0)}Z`,
     tie: `M${at(to, 0)}L${at(to + 3.5, 0)}`,
     tipAt: [cx + u[0] * (to + 9), cy + u[1] * (to + 9)],
   };
@@ -217,7 +220,257 @@ const flower: Practice = {
   ],
 };
 
-export const PRACTICES: Practice[] = [flower];
+/** Arco de circunferencia en curvas cúbicas (de a0 a a1 grados, en sentido horario si a1 > a0). */
+function arc(cx: number, cy: number, r: number, a0: number, a1: number, move = true) {
+  const n = Math.ceil(Math.abs(a1 - a0) / 90);
+  const step = (a1 - a0) / n;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const k = (4 / 3) * Math.tan(rad(step) / 4) * r;
+  const p = (d: number) => [cx + r * Math.cos(rad(d)), cy + r * Math.sin(rad(d))];
+  let out = move ? `M${pt(p(a0)[0], p(a0)[1])}` : '';
+  for (let i = 0; i < n; i++) {
+    const s = a0 + i * step;
+    const e = s + step;
+    const [x0, y0] = p(s);
+    const [x1, y1] = p(e);
+    out += `C${pt(x0 - k * Math.sin(rad(s)), y0 + k * Math.cos(rad(s)))} ${pt(x1 + k * Math.sin(rad(e)), y1 - k * Math.cos(rad(e)))} ${pt(x1, y1)}`;
+  }
+  return out;
+}
+const onCircle = (cx: number, cy: number, r: number, deg: number): [number, number] => [
+  cx + r * Math.cos((deg * Math.PI) / 180),
+  cy + r * Math.sin((deg * Math.PI) / 180),
+];
+
+// --- Corona de hojas ---
+
+const W = { c: [100, 100] as const, r: 58 };
+const outerLeaves = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+  const deg = 270 + i * 45; // empieza arriba
+  const [x, y] = onCircle(W.c[0], W.c[1], W.r + 1, deg);
+  return petal(x, y, deg - 40, 0.5, 15, 5, `hoja-fuera-${i}`);
+});
+const innerLeaves = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+  const deg = 292.5 + i * 45;
+  const [x, y] = onCircle(W.c[0], W.c[1], W.r - 1, deg);
+  return petal(x, y, deg + 180 + 40, 0.5, 12, 4.5, `hoja-dentro-${i}`);
+});
+const berries = [0, 1, 2, 3].flatMap((i) => {
+  const deg = 337.5 + i * 90;
+  const t = (deg * Math.PI) / 180;
+  const [x, y] = onCircle(W.c[0], W.c[1], W.r + 4, deg);
+  const tx = -Math.sin(t) * 3.2;
+  const ty = Math.cos(t) * 3.2;
+  const ox = Math.cos(t) * -3.5;
+  const oy = Math.sin(t) * -3.5;
+  return [
+    { id: `baya-${i}-0`, kind: 'dot' as const, d: pt(x, y) },
+    { id: `baya-${i}-1`, kind: 'dot' as const, d: pt(x + ox + tx, y + oy + ty) },
+    { id: `baya-${i}-2`, kind: 'dot' as const, d: pt(x + ox - tx, y + oy - ty) },
+  ];
+});
+
+const wreath: Practice = {
+  id: 'corona',
+  name: 'Corona de hojas',
+  blurb: 'Un aro de 6 cm con hojitas y bayas. Para coger soltura repitiendo puntadas iguales.',
+  learn: 'Bordar en círculo con punto de tallo, repartir margaritas a la misma distancia y agrupar nudos franceses.',
+  time: '1–2 horas',
+  hoop: 'Bastidor de 12 a 15 cm',
+  parts: [
+    { id: 'aro', kind: 'line', d: arc(W.c[0], W.c[1], W.r, 90, 450) },
+    ...outerLeaves.map(({ id, kind, d, tie }) => ({ id, kind, d, tie })),
+    ...innerLeaves.map(({ id, kind, d, tie }) => ({ id, kind, d, tie })),
+    ...berries,
+  ],
+  steps: [
+    {
+      id: 'aro',
+      title: 'El aro',
+      stitch: 'tallo',
+      thread: { code: '3051', name: 'Verde gris oscuro', hex: '#5F6648' },
+      strands: 2,
+      parts: ['aro'],
+      arrows: [arc(W.c[0], W.c[1], 80, 100, 165)],
+      start: onCircle(W.c[0], W.c[1], W.r, 90),
+      how: [
+        'Empieza abajo y da la vuelta entera siguiendo la flecha.',
+        'En una curva cerrada, puntadas cortas: unos 2–3 mm. Cuanto más cortas, más redondo queda el círculo.',
+        'Deja el hilo siempre hacia fuera del círculo. Al llegar al principio, entra justo en el primer agujero para cerrar sin salto.',
+      ],
+      tip: 'Gira el bastidor poco a poco mientras bordas, para coser siempre en la misma postura cómoda.',
+    },
+    {
+      id: 'hojas-fuera',
+      title: 'Hojas de fuera',
+      stitch: 'margarita',
+      thread: { code: '3347', name: 'Verde amarillento medio', hex: '#71935C' },
+      strands: 2,
+      parts: outerLeaves.map((l) => l.id),
+      arrows: [],
+      order: outerLeaves.map((l, i) => ({ n: i + 1, x: l.tipAt[0], y: l.tipAt[1] })),
+      start: onCircle(W.c[0], W.c[1], W.r + 1, 270),
+      how: [
+        'Ocho hojas, todas inclinadas hacia el mismo lado. Cada una sale pegada al aro.',
+        'Primero las de arriba, abajo, izquierda y derecha (1, 3, 5, 7); luego las de en medio. Así quedan bien repartidas.',
+        'Hojas de 7 mm: un poco más pequeñas que los pétalos de la flor.',
+      ],
+      tip: 'Si una hoja sale torcida, no pasa nada: la puntadita de sujeción de la punta la puede enderezar un poco.',
+    },
+    {
+      id: 'hojas-dentro',
+      title: 'Hojas de dentro',
+      stitch: 'margarita',
+      thread: { code: '3345', name: 'Verde cazador oscuro', hex: '#1B5915' },
+      strands: 2,
+      parts: innerLeaves.map((l) => l.id),
+      arrows: [],
+      start: onCircle(W.c[0], W.c[1], W.r - 1, 292.5),
+      how: [
+        'Otras ocho hojas, hacia dentro del aro, a medio camino entre las de fuera.',
+        'Más cortas que las de fuera (6 mm): dentro del círculo hay menos sitio.',
+        'Pasa por detrás de una a otra sin cruzar el centro del aro: se transparentaría.',
+      ],
+      tip: 'El verde más oscuro da profundidad: parece que estas hojas están detrás.',
+    },
+    {
+      id: 'bayas',
+      title: 'Las bayas',
+      stitch: 'nudo',
+      thread: { code: '321', name: 'Rojo', hex: '#C72B3B' },
+      strands: 3,
+      parts: berries.map((b) => b.id),
+      arrows: [],
+      start: onCircle(W.c[0], W.c[1], W.r + 4, 337.5),
+      how: [
+        'Cuatro grupos de tres nudos, en los huecos entre las hojas de fuera.',
+        'Dos vueltas de hilo en cada nudo. Remata por detrás después de cada grupo.',
+        'Tres nudos juntos forman un triángulo: uno hacia fuera y dos pegados al aro.',
+      ],
+      tip: 'Si quieres bayas más gordas, da tres vueltas en vez de dos, pero no más hebras.',
+    },
+  ],
+};
+
+// --- Montañas y lago ---
+
+const sun = { c: [150, 60] as const, r: 15 };
+
+const mountains: Practice = {
+  id: 'montanas',
+  name: 'Montañas y lago',
+  blurb: 'Un paisaje de líneas: montañas nevadas, sol, lago y pájaros. Rellenos pequeños de satén.',
+  learn: 'Hilván y punto partido (los dos que faltaban), y el satén en formas distintas: un círculo y picos pequeños.',
+  time: '2 horas',
+  hoop: 'Bastidor de 15 cm',
+  parts: [
+    { id: 'lago-1', kind: 'line', d: 'M28 152L118 152' },
+    { id: 'lago-2', kind: 'line', d: 'M134 152L182 152' },
+    { id: 'lago-3', kind: 'line', d: 'M52 163L168 163' },
+    { id: 'lago-4', kind: 'line', d: 'M38 174L128 174' },
+    { id: 'montanas', kind: 'line', d: 'M18 140L62 82L84 108L110 64L148 124L170 104L190 140' },
+    { id: 'pajaro-1', kind: 'line', d: 'M36 42C39 37 43 37 45 42C47 37 51 37 54 42' },
+    { id: 'pajaro-2', kind: 'line', d: 'M60 30C62 27 65 27 66 30C67 27 70 27 72 30' },
+    { id: 'pajaro-3', kind: 'line', d: 'M70 52C72 49 74 49 75 52C76 49 78 49 80 52' },
+    { id: 'sol', kind: 'fill', d: `${arc(sun.c[0], sun.c[1], sun.r, 0, 360)}Z` },
+    { id: 'nieve-1', kind: 'fill', d: 'M62 82L73 95L67 92L62 97L57 92L52.1 95Z' },
+    { id: 'nieve-2', kind: 'fill', d: 'M110 64L121.4 82L115 78L109 84L103 78L99.4 82Z' },
+  ],
+  steps: [
+    {
+      id: 'lago',
+      title: 'El lago',
+      stitch: 'hilvan',
+      thread: { code: '3325', name: 'Azul bebé claro', hex: '#B8D2E6' },
+      strands: 3,
+      parts: ['lago-1', 'lago-2', 'lago-3', 'lago-4'],
+      arrows: ['M28 182L90 182'],
+      start: [28, 152],
+      how: [
+        'Cuatro líneas de hilván, de izquierda a derecha.',
+        'Puntadas de 4 mm con huecos de 2 mm: más largas que los huecos, para que el agua se lea como líneas.',
+        'Remata cada línea por detrás y empieza la siguiente: no saltes de una a otra por detrás.',
+      ],
+      tip: 'Que las puntadas de una línea no queden justo debajo de las de la anterior: desplazadas parecen olas.',
+    },
+    {
+      id: 'montanas',
+      title: 'Las montañas',
+      stitch: 'partido',
+      thread: { code: '931', name: 'Azul antiguo medio', hex: '#6A859E' },
+      strands: 2,
+      parts: ['montanas'],
+      arrows: ['M12 131L34 102'],
+      start: [18, 140],
+      how: [
+        'Una sola línea de izquierda a derecha, con puntadas de 3 mm.',
+        'Cada puntada sale por el centro de la anterior, partiendo las dos hebras.',
+        'En los picos, haz que una puntada acabe justo en la punta: la siguiente empieza ahí, sin partir, para que el pico quede afilado.',
+      ],
+      tip: 'Con 2 hebras se ve bien por dónde partir. Si te cuesta, tensa más la tela en el bastidor.',
+    },
+    {
+      id: 'pajaros',
+      title: 'Los pájaros',
+      stitch: 'atras',
+      thread: { code: '3799', name: 'Gris peltre muy oscuro', hex: '#424242' },
+      strands: 1,
+      parts: ['pajaro-1', 'pajaro-2', 'pajaro-3'],
+      arrows: [],
+      order: [
+        { n: 1, x: 45, y: 31 },
+        { n: 2, x: 66, y: 21 },
+        { n: 3, x: 87, y: 50 },
+      ],
+      start: [36, 42],
+      how: [
+        'Cada pájaro son dos curvas pequeñas: unas 4 puntadas de 2 mm por ala.',
+        'Con una sola hebra la línea queda fina, como un dibujo a lápiz.',
+        'Remata detrás de cada pájaro: están separados y el hilo oscuro se vería por detrás.',
+      ],
+      tip: 'Puntadas muy cortas en las alas: con puntadas largas, las curvas salen en picos.',
+    },
+    {
+      id: 'sol',
+      title: 'El sol',
+      stitch: 'saten',
+      thread: { code: '3854', name: 'Dorado otoño medio', hex: '#F2AF68' },
+      strands: 2,
+      parts: ['sol'],
+      arrows: [`M${sun.c[0] + 24} ${sun.c[1]}L${sun.c[0] + 24} ${sun.c[1] - 16}`, `M${sun.c[0] + 24} ${sun.c[1]}L${sun.c[0] + 24} ${sun.c[1] + 16}`],
+      slant: [-9, 0, 9].map((dy) => {
+        const half = Math.sqrt(sun.r * sun.r - dy * dy);
+        return `M${r1(sun.c[0] - half + 1)} ${sun.c[1] + dy}L${r1(sun.c[0] + half - 1)} ${sun.c[1] + dy}`;
+      }),
+      start: [sun.c[0] - sun.r, sun.c[1]],
+      how: [
+        'Puntadas horizontales de borde a borde.',
+        'Empieza por la del medio (la más larga) y rellena hacia arriba; luego vuelve al medio y rellena hacia abajo.',
+        'Cada puntada pegada a la anterior, saliendo siempre por el borde izquierdo y entrando por el derecho.',
+      ],
+      tip: 'Empezar por el centro mantiene las puntadas rectas: si empiezas por un extremo, se van torciendo.',
+    },
+    {
+      id: 'nieve',
+      title: 'La nieve',
+      stitch: 'saten',
+      thread: { code: '3865', name: 'Blanco invierno', hex: '#F9F7F1' },
+      strands: 2,
+      parts: ['nieve-1', 'nieve-2'],
+      arrows: [],
+      slant: ['M58 88L58 93', 'M62 86L62 95', 'M66 88L66 93', 'M105 74L105 80', 'M110 68L110 82', 'M115 74L115 80'],
+      start: [62, 82],
+      how: [
+        'Puntadas verticales, de la cumbre hacia abajo, bordeando la forma de la nieve.',
+        'Empieza por la del pico y ve hacia un lado; luego hacia el otro.',
+        'El borde de arriba de la nieve tapa la línea de la montaña: entra justo por encima de ella.',
+      ],
+      tip: 'El blanco transparenta el calco: usa poco rotulador aquí, o borra la marca antes de bordar.',
+    },
+  ],
+};
+
+export const PRACTICES: Practice[] = [flower, wreath, mountains];
 export const practice = (id: string) => PRACTICES.find((p) => p.id === id);
 
 /** Hilos que necesitas para una práctica, sin repetir. */

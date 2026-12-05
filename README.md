@@ -13,7 +13,7 @@ Todo se guarda en el teléfono. La app no pide permiso de Internet.
 
 ## Instalar en Android
 
-Descarga el APK de la última release: `https://github.com/iv4n89/Puntadas/releases/latest/download/puntadas.apk`
+Descarga el APK de la última release: `https://github.com/iv4n89/Bordado/releases/latest/download/puntadas.apk`
 
 ## Desarrollo
 
